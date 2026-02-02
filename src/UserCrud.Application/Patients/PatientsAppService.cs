@@ -2,10 +2,12 @@
 using Abp.Domain.Repositories;
 using Abp.Runtime.Validation;
 using Abp.UI;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using System.IO;
 using System.Threading.Tasks;
 using UserCrud.Patients.Dto;
 
@@ -150,5 +152,29 @@ namespace UserCrud.Patients
                 );
             }
         }
+
+
+        // ================= PHOTO SAVE METHOD =================
+        private async Task<string> SavePhoto(IFormFile photo)
+        {
+            var uploadPath = Path.Combine(
+                Directory.GetCurrentDirectory(),
+                "wwwroot", "uploads");
+
+            if (!Directory.Exists(uploadPath))
+                Directory.CreateDirectory(uploadPath);
+
+            var fileName = Guid.NewGuid() + Path.GetExtension(photo.FileName);
+            var filePath = Path.Combine(uploadPath, fileName);
+
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await photo.CopyToAsync(stream);
+            }
+
+            return "/uploads/" + fileName;
+        }
     }
 }
+    
+
