@@ -170,6 +170,38 @@ namespace UserCrud.PatientAdmission
                 throw new UserFriendlyException("An error occurred while deleting the patient admission.", ex);
             }
         }
+
+
+        public async Task<PatientAdmissionDto> GetAsync(long id)
+        {
+            var admission = await _patientAdmissionRepository
+                .GetAll()
+                .Include(x => x.Patient)
+                .Include(x => x.Doctor)
+                .Include(x => x.Bed)
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (admission == null)
+            {
+                throw new UserFriendlyException("Patient admission not found");
+            }
+
+            return new PatientAdmissionDto
+            {
+                Id = admission.Id,
+                PatientId = admission.PatientId,
+                FirstName = admission.Patient?.FirstName,
+                DoctorId = admission.DoctorId,
+                FullName = admission.Doctor?.FullName,
+                BedId = admission.BedId,
+                BedNumber = admission.Bed?.BedNumber,
+                AdmissionDate = admission.AdmissionDate,
+                DischargeDate = admission.DischargeDate,
+                Diagnosis = admission.Diagnosis,
+                Status = admission.Status
+            };
+        }
+
     }
 }
 

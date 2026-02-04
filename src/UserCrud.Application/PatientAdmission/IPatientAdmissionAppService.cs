@@ -15,6 +15,7 @@ namespace UserCrud.PatientAdmission
         Task<PatientAdmissionDto> CreateAsync(CreatePatientAdmissionDto input);
         Task<PatientAdmissionDto> UpdateAsync(UpdatePatientAdmissionDto input);
         Task DeleteAsync(long Id);
+        Task<PatientAdmissionDto> GetAsync(long id);
 
 
     }
