@@ -2,6 +2,7 @@
 using Abp.Domain.Repositories;
 using Abp.Runtime.Validation;
 using Abp.UI;
+using AutoMapper.Internal.Mappers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -27,7 +28,7 @@ namespace UserCrud.Patients
 
 
         public async Task<List<PatientsDto>> GetAllPatientsAsync()
-      {
+        {
             try
             {
                 var patients = await _patientRepository.GetAllListAsync();
@@ -72,7 +73,7 @@ namespace UserCrud.Patients
             try
             {
                 var patientExists = await _patientRepository.GetAll()
-                    .AnyAsync(p => p.PatientCode == input.PatientCode);
+                   .AnyAsync(p => p.PatientCode == input.PatientCode);
 
                 if (patientExists)
                 {
@@ -81,6 +82,7 @@ namespace UserCrud.Patients
                         $"Patient code '{input.PatientCode}' already exists."
                     );
                 }
+
 
                 var emailExists = await _patientRepository.GetAll()
                     .AnyAsync(p => p.Email == input.Email);
@@ -116,7 +118,7 @@ namespace UserCrud.Patients
 
         public async Task<PatientsDto> UpdatePatientAsync(UpdatePatientsDto input)
         {
-           try
+            try
             {
                 var patient = await _patientRepository.GetAsync(input.Id);
                 ObjectMapper.Map(input, patient);
@@ -174,7 +176,27 @@ namespace UserCrud.Patients
 
             return "/uploads/" + fileName;
         }
+        //public async Task<List<PatientsDto>> SearchPatientsAsync(string query)
+        //{
+        //    if (string.IsNullOrWhiteSpace(query))
+        //    {
+        //        return await GetAllPatientsAsync(); // optional: return first 50 patients
+        //    }
+
+        //    query = query.ToLower();
+
+        //    var patients = await _patientRepository.GetAll()
+        //        .Where(p => p.FirstName.ToLower().Contains(query)
+        //                 || p.LastName.ToLower().Contains(query)
+        //                 || p.PatientCode.ToLower().Contains(query)
+        //                 || p.Email.ToLower().Contains(query)
+        //                 || p.PhoneNumber.ToLower().Contains(query))
+        //        .OrderBy(p => p.FirstName)
+        //        .Take(50) // optional limit
+        //        .ToListAsync();
+
+        //    return ObjectMapper.Map<List<PatientsDto>>(patients);
+        //}
+
     }
 }
-    
-

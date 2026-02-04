@@ -26,7 +26,8 @@ namespace UserCrud.Patients
         public string Address { get; set; }
 
         public DateTime CreatedAt { get; set; }
-        public string photopath { get; set; }
+        public string? photopath { get; set; }
+        public string PhotoPath { get; set; }
     }
 
 }

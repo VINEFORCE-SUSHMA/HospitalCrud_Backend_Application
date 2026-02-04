@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace UserCrud.PatientAdmission.Dto
 {
-    public class PatientAdmissionLookUpDtoi
+    public class PatientAdmissionLookUpDto
     {
 
     }

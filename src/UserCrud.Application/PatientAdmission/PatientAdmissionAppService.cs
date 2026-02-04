@@ -121,6 +121,8 @@ namespace UserCrud.PatientAdmission
         {
             try
             {
+                 
+
                 var admission = ObjectMapper.Map<PatientAdmission>(input);
 
                 var createdAdmission = await _patientAdmissionRepository.InsertAsync(admission);

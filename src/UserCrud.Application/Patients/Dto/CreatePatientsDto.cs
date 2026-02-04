@@ -19,6 +19,6 @@ namespace UserCrud.Patients.Dto
         public string Email { get; set; }
         public string Address { get; set; }
         public DateTime CreatedAt { get; set; }
-        public IFormFile photo { get; set; }
+        public string? photopath { get; set; }
     }
 }

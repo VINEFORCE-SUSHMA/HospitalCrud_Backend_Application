@@ -9,7 +9,7 @@ namespace UserCrud.Patients.Dto
     public class PatientsLookupDto
     {
         public long Id { get; set; }
-        public string FirstName { get; set; }
+        public byte[] FirstName { get; set; }
          
         
     }
