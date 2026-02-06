@@ -25,6 +25,12 @@ namespace UserCrud.Beds
             return ObjectMapper.Map<List<BedDto>>(beds);
         }
 
+        public async Task<BedDto> GetByIdAsync(long id)
+        {
+            var bed = await _bedRepository.GetAsync(id);
+            return ObjectMapper.Map<BedDto>(bed);
+        }
+
         public async Task<BedDto> CreateAsync(CreateBedDto input)
         {
             var bed = ObjectMapper.Map<Bed>(input);

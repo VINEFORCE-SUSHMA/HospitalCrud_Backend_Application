@@ -1,20 +1,22 @@
 ﻿using Abp.Application.Services;
 using Abp.Domain.Repositories;
-using Abp.Runtime.Validation;
 using Abp.UI;
-using AutoMapper.Internal.Mappers;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UserCrud.Patients.Dto;
+using UserCrud.Patients.Enums;
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 
 namespace UserCrud.Patients
 {
-    public class PatientsAppService : ApplicationService, IPatientsAppService
+    public class PatientsAppService : ApplicationService
     {
         private readonly IRepository<Patient, long> _patientRepository;
 
@@ -23,180 +25,176 @@ namespace UserCrud.Patients
             _patientRepository = patientRepository;
         }
 
-
-
-
-
+        // =================== GET ALL PATIENTS ===================
         public async Task<List<PatientsDto>> GetAllPatientsAsync()
         {
-            try
+            var patients = await _patientRepository.GetAllListAsync();
+            return patients.Select(MapToPatientsDto).ToList();
+        }
+
+        // =================== GET PATIENT BY ID ===================
+        public async Task<PatientsDto> GetPatientByIdAsync(long id)
+        {
+            var patient = await _patientRepository.FirstOrDefaultAsync(id);
+            if (patient == null)
+                throw new UserFriendlyException("Not Found", $"Patient with ID '{id}' does not exist.");
+
+            return MapToPatientsDto(patient);
+        }
+
+        // =================== CREATE PATIENT ===================
+        public async Task<PatientsDto> CreatePatientAsync([FromBody] CreatePatientsDto input)
+        {
+            await EnsureNoDuplicateAsync(input.PatientCode, input.Email);
+
+            var patient = new Patient
             {
-                var patients = await _patientRepository.GetAllListAsync();
-                var data = ObjectMapper.Map<List<PatientsDto>>(patients);
-                return data;
+                PatientCode = input.PatientCode,
+                FirstName = input.FirstName,
+                LastName = input.LastName,
+                DateOfBirth = input.DateOfBirth,
+                Gender = input.Gender,
+                PhoneNumber = input.PhoneNumber,
+                Email = input.Email,
+                Address = input.Address,
+                CreationTime = DateTime.UtcNow
+            };
+
+            if (input.Photo != null)
+            {
+                patient.PhotoPath = await SavePhotoAsync(input.Photo);
             }
-            catch (Exception ex)
+
+            var createdPatient = await _patientRepository.InsertAsync(patient);
+            return MapToPatientsDto(createdPatient);
+        }
+
+        // =================== UPDATE PATIENT ===================
+        public async Task<PatientsDto> UpdatePatientAsync([FromBody] UpdatePatientsDto input)
+        {
+            var patient = await _patientRepository.FirstOrDefaultAsync(input.Id);
+            if (patient == null)
+                throw new UserFriendlyException("Not Found", $"Patient with ID '{input.Id}' does not exist.");
+
+            await EnsureNoDuplicateAsync(input.PatientCode, input.Email, input.Id);
+
+            patient.PatientCode = input.PatientCode;
+            patient.FirstName = input.FirstName;
+            patient.LastName = input.LastName;
+            patient.DateOfBirth = input.DateOfBirth;
+            patient.Gender = input.Gender;
+            patient.PhoneNumber = input.PhoneNumber;
+            patient.Email = input.Email;
+            patient.Address = input.Address;
+
+            if (input.Photo != null)
             {
-                throw new UserFriendlyException(
-                    "System Error",
-                    "Something went wrong while retrieving patients. Please try again."
-                );
+                patient.PhotoPath = await ReplacePhotoAsync(patient.PhotoPath, input.Photo);
+            }
+
+            var updatedPatient = await _patientRepository.UpdateAsync(patient);
+            return MapToPatientsDto(updatedPatient);
+        }
+
+        // =================== DELETE PATIENT ===================
+        public async Task DeletePatientAsync(long id)
+        {
+            var patient = await _patientRepository.FirstOrDefaultAsync(id);
+            if (patient == null)
+                throw new UserFriendlyException("Not Found", $"Patient with ID '{id}' does not exist.");
+
+            if (!string.IsNullOrWhiteSpace(patient.PhotoPath))
+            {
+                DeleteFileIfExists(patient.PhotoPath);
+            }
+
+            await _patientRepository.DeleteAsync(id);
+        }
+
+        // =================== HELPER: MAP ENTITY TO DTO ===================
+        private PatientsDto MapToPatientsDto(Patient patient)
+        {
+            return new PatientsDto
+            {
+                Id = patient.Id,
+                PatientCode = patient.PatientCode,
+                FirstName = patient.FirstName,
+                LastName = patient.LastName,
+                DateOfBirth = patient.DateOfBirth,
+                Gender = patient.Gender,
+                PhoneNumber = patient.PhoneNumber,
+                Email = patient.Email,
+                Address = patient.Address,
+                CreatedAt = patient.CreationTime,
+                PhotoPath = patient.PhotoPath
+            };
+        }
+
+        // =================== HELPER: ENSURE NO DUPLICATES ===================
+        private async Task EnsureNoDuplicateAsync(string patientCode, string email, long? excludeId = null)
+        {
+            if (await _patientRepository.FirstOrDefaultAsync(p => p.PatientCode == patientCode && p.Id != excludeId) != null)
+            {
+                throw new UserFriendlyException("Duplicate Patient Code", $"Patient code '{patientCode}' already exists.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(email) &&
+                await _patientRepository.FirstOrDefaultAsync(p => p.Email == email && p.Id != excludeId) != null)
+            {
+                throw new UserFriendlyException("Duplicate Email", $"Email '{email}' is already associated with another patient.");
             }
         }
 
-
-
-
-        public async Task<PatientsDto> GetPatientByIdAsync(long Id)
+        // =================== HELPER: SAVE PHOTO ===================
+        private async Task<string> SavePhotoAsync(IFormFile photo)
         {
+            ValidatePhoto(photo);
 
-            try
-            {
-                var patient = await _patientRepository.GetAsync(Id);
-                var data = ObjectMapper.Map<PatientsDto>(patient);
-                return data;
-            }
-            catch (Exception ex)
-            {
-                throw new UserFriendlyException(
-                    "Not Found",
-                    $"Patient with ID '{Id}' does not exist."
-                );
-            }
-        }
+            var uploadFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "patients");
+            if (!Directory.Exists(uploadFolder))
+                Directory.CreateDirectory(uploadFolder);
 
-
-
-
-        public async Task<PatientsDto> CreatePatientAsync(CreatePatientsDto input)
-        {
-            try
-            {
-                var patientExists = await _patientRepository.GetAll()
-                   .AnyAsync(p => p.PatientCode == input.PatientCode);
-
-                if (patientExists)
-                {
-                    throw new UserFriendlyException(
-                        "Duplicate Patient Code",
-                        $"Patient code '{input.PatientCode}' already exists."
-                    );
-                }
-
-
-                var emailExists = await _patientRepository.GetAll()
-                    .AnyAsync(p => p.Email == input.Email);
-                if (emailExists)
-                {
-                    throw new UserFriendlyException(
-                        "Duplicate Email",
-                        $"Email '{input.Email}' is already associated with another patient."
-                    );
-                }
-
-                var patient = ObjectMapper.Map<Patient>(input);
-                var createdPatient = await _patientRepository.InsertAsync(patient);
-                return ObjectMapper.Map<PatientsDto>(createdPatient);
-            }
-            catch (UserFriendlyException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                throw new UserFriendlyException(
-                    "System Error",
-                    "Something went wrong while creating patient. Please try again."
-                );
-            }
-        }
-
-
-
-
-
-
-        public async Task<PatientsDto> UpdatePatientAsync(UpdatePatientsDto input)
-        {
-            try
-            {
-                var patient = await _patientRepository.GetAsync(input.Id);
-                ObjectMapper.Map(input, patient);
-                var updatedPatient = await _patientRepository.UpdateAsync(patient);
-                var data = ObjectMapper.Map<PatientsDto>(updatedPatient);
-                return data;
-            }
-            catch (Exception ex)
-            {
-                throw new UserFriendlyException(
-                    "System Error",
-                    "Something went wrong while updating patient. Please try again."
-                );
-            }
-        }
-
-
-
-
-
-
-        public async Task DeletePatientAsync(long Id)
-        {
-            try
-            {
-                await _patientRepository.DeleteAsync(Id);
-            }
-            catch (Exception ex)
-            {
-                throw new UserFriendlyException(
-                    "System Error",
-                    "Something went wrong while deleting patient. Please try again."
-                );
-            }
-        }
-        -
-
-        // ================= PHOTO SAVE METHOD =================
-        private async Task<string> SavePhoto(IFormFile photo)
-        {
-            var uploadPath = Path.Combine(
-                Directory.GetCurrentDirectory(),
-                "wwwroot", "uploads");
-
-            if (!Directory.Exists(uploadPath))
-                Directory.CreateDirectory(uploadPath);
-
-            var fileName = Guid.NewGuid() + Path.GetExtension(photo.FileName);
-            var filePath = Path.Combine(uploadPath, fileName);
+            var fileName = Guid.NewGuid() + Path.GetExtension(photo.FileName).ToLower();
+            var filePath = Path.Combine(uploadFolder, fileName);
 
             using (var stream = new FileStream(filePath, FileMode.Create))
             {
                 await photo.CopyToAsync(stream);
             }
 
-            return "/uploads/" + fileName;
+            return "/uploads/patients/" + fileName;
         }
-        //public async Task<List<PatientsDto>> SearchPatientsAsync(string query)
-        //{
-        //    if (string.IsNullOrWhiteSpace(query))
-        //    {
-        //        return await GetAllPatientsAsync(); // optional: return first 50 patients
-        //    }
 
-        //    query = query.ToLower();
+        // =================== HELPER: REPLACE PHOTO ===================
+        private async Task<string> ReplacePhotoAsync(string existingPath, IFormFile newPhoto)
+        {
+            if (!string.IsNullOrWhiteSpace(existingPath))
+            {
+                DeleteFileIfExists(existingPath);
+            }
 
-        //    var patients = await _patientRepository.GetAll()
-        //        .Where(p => p.FirstName.ToLower().Contains(query)
-        //                 || p.LastName.ToLower().Contains(query)
-        //                 || p.PatientCode.ToLower().Contains(query)
-        //                 || p.Email.ToLower().Contains(query)
-        //                 || p.PhoneNumber.ToLower().Contains(query))
-        //        .OrderBy(p => p.FirstName)
-        //        .Take(50) // optional limit
-        //        .ToListAsync();
+            return await SavePhotoAsync(newPhoto);
+        }
 
-        //    return ObjectMapper.Map<List<PatientsDto>>(patients);
-        //}
+        // =================== HELPER: DELETE FILE ===================
+        private void DeleteFileIfExists(string relativePath)
+        {
+            var filePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", relativePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(filePath))
+                File.Delete(filePath);
+        }
 
+        // =================== HELPER: VALIDATE PHOTO ===================
+        private void ValidatePhoto(IFormFile photo)
+        {
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png" };
+            var ext = Path.GetExtension(photo.FileName).ToLower();
+
+            if (!allowedExtensions.Contains(ext))
+                throw new UserFriendlyException("Invalid File", "Only JPG or PNG files are allowed.");
+
+            if (photo.Length > 2 * 1024 * 1024) // 2 MB
+                throw new UserFriendlyException("File Too Large", "Maximum allowed file size is 2 MB.");
+        }
     }
 }

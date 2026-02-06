@@ -13,6 +13,7 @@ namespace UserCrud.Beds
         Task<List<BedDto>> GetAllAsync();
         Task<BedDto> CreateAsync(CreateBedDto input);
         Task<BedDto> UpdateAsync(UpdateBedDto input);
+        Task<BedDto> GetByIdAsync(long id);
         Task DeleteAsync(long Id);
     }
 }

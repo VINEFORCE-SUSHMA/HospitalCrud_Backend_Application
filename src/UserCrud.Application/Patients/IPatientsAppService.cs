@@ -8,9 +8,9 @@ namespace UserCrud.Patients
     public interface IPatientsAppService : IApplicationService
     {
         Task<List<PatientsDto>> GetAllPatientsAsync();
-        Task<PatientsDto> GetPatientByIdAsync(long Id);
+        Task<PatientsDto> GetPatientByIdAsync(long id);
         Task<PatientsDto> CreatePatientAsync(CreatePatientsDto input);
         Task<PatientsDto> UpdatePatientAsync(UpdatePatientsDto input);
-        Task DeletePatientAsync(long Id);
+        Task DeletePatientAsync(long id);
     }
 }

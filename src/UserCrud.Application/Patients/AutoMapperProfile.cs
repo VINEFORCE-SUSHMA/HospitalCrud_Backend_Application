@@ -1,23 +1,32 @@
 ﻿using AutoMapper;
+using UserCrud.Patients.Dto;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace UserCrud.Patients
 {
     public class AutoMapperProfile : Profile
     {
-
         public AutoMapperProfile()
         {
-            CreateMap<Patients.Dto.PatientsDto, Patient>();
-            CreateMap<Patient, Patients.Dto.PatientsDto>();
-            CreateMap<Patients.Dto.CreatePatientsDto, Patient>();
-            CreateMap<Patient, Patients.Dto.CreatePatientsDto>();
-            CreateMap<Patients.Dto.UpdatePatientsDto, Patient>();
-            CreateMap<Patient, Patients.Dto.UpdatePatientsDto>();
+            // =================== Patient -> PatientsDto ===================
+            CreateMap<Patient, PatientsDto>()
+                .ForMember(dest => dest.DateOfBirthString,
+                           opt => opt.MapFrom(src => src.DateOfBirth.ToString("yyyy-MM-dd")))
+                .ForMember(dest => dest.CreatedAtString,
+                           opt => opt.MapFrom(src => src.CreationTime.ToString("yyyy-MM-dd HH:mm:ss")))
+                .ForMember(dest => dest.Gender,
+                           opt => opt.MapFrom(src => src.Gender.ToString())); // Enum to string
+
+            // =================== PatientsDto -> Patient ===================
+            CreateMap<PatientsDto, Patient>()
+                .ForMember(dest => dest.DateOfBirth, opt => opt.Ignore()) // Prevent overwriting DateTime from string
+                .ForMember(dest => dest.CreationTime, opt => opt.Ignore()); // Read-only
+
+            // =================== CreatePatientsDto -> Patient ===================
+            CreateMap<CreatePatientsDto, Patient>();
+
+            // =================== UpdatePatientsDto -> Patient ===================
+            CreateMap<UpdatePatientsDto, Patient>();
         }
     }
 }
