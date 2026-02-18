@@ -1,6 +1,5 @@
 ﻿using AutoMapper;
 using UserCrud.Doctors.Dto;
-using UserCrud.Doctors;
 
 namespace UserCrud.Doctors
 {
@@ -9,11 +8,15 @@ namespace UserCrud.Doctors
         public AutoMapperDoctorProfile()
         {
             CreateMap<Doctor, DoctorsDto>();
-            CreateMap<CreateDoctorsDto, Doctor>();
-            CreateMap<UpdateDoctorsDto, Doctor>();
 
+            CreateMap<CreateDoctorsDto, Doctor>()
+                .ForMember(d => d.Photo1Path, opt => opt.Ignore())
+                .ForMember(d => d.Photo2Path, opt => opt.Ignore());
 
-           
+            CreateMap<UpdateDoctorsDto, Doctor>()
+                .ForMember(d => d.Photo1Path, opt => opt.Ignore())
+                .ForMember(d => d.Photo2Path, opt => opt.Ignore())
+                .ForMember(d => d.Id, opt => opt.Ignore());
         }
     }
 }

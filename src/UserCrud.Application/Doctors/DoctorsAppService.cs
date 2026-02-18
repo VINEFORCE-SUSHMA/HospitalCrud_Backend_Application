@@ -1,108 +1,144 @@
 ﻿using Abp.Application.Services;
 using Abp.Domain.Repositories;
 using Abp.UI;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.IO;
 using System.Threading.Tasks;
 using UserCrud.Doctors.Dto;
 
 namespace UserCrud.Doctors
 {
-
     public class DoctorsAppService : ApplicationService, IDoctorsAppService
     {
         private readonly IRepository<Doctor, long> _doctorRepository;
-        public DoctorsAppService(IRepository<Doctor, long> doctorRepository)
+        private readonly IWebHostEnvironment _env;
+
+        public DoctorsAppService(
+            IRepository<Doctor, long> doctorRepository,
+            IWebHostEnvironment env)
         {
             _doctorRepository = doctorRepository;
+            _env = env;
         }
-
 
         public async Task<List<DoctorsDto>> GetAllDoctorsAsync()
         {
-            try
-            {
-                var doctors = await _doctorRepository.GetAllListAsync();
-                var data = ObjectMapper.Map<List<DoctorsDto>>(doctors);
-                return data;
-            }
-            catch(Exception ex)
-            {
-                throw new UserFriendlyException("An error occurred while retrieving doctors.", ex.Message);
-            }
-        }
-        public async Task<DoctorsDto> GetDoctorByIdAsync(long Id)
-        {
-           try
-                {
-                 var doctor = await _doctorRepository.GetAsync(Id);
-                 var data = ObjectMapper.Map<DoctorsDto>(doctor);
-                 return data;
-              }
-              catch(Exception ex)
-              {
-                 throw new UserFriendlyException("Doctor not found.", ex.Message);
-            }
+            var doctors = await _doctorRepository.GetAllListAsync();
+            return ObjectMapper.Map<List<DoctorsDto>>(doctors);
         }
 
-        public async Task<DoctorsDto> CreateDoctorAsync(CreateDoctorsDto input)
+        public async Task<DoctorsDto> GetDoctorByIdAsync(long id)
+        {
+            var doctor = await _doctorRepository.GetAsync(id);
+            return ObjectMapper.Map<DoctorsDto>(doctor);
+        }
+
+        // 🔥 CREATE DOCTOR WITH PHOTOS
+        public async Task<DoctorsDto> CreateDoctorAsync([FromForm] CreateDoctorsDto input)
         {
             try
             {
-                var existingDoctor = _doctorRepository.FirstOrDefault(d => d.DoctorCode == input.DoctorCode);
-                if (existingDoctor != null)
-                {
-                    throw new UserFriendlyException($"A doctor with the code '{input.DoctorCode}' already exists.");
-                }
-
-                var EmailExists = _doctorRepository.FirstOrDefault(d => d.Email == input.Email);
-                if (EmailExists != null)
-                {
-                    throw new UserFriendlyException($"A doctor with the email '{input.Email}' already exists.");
-                }
-
-
                 var doctor = ObjectMapper.Map<Doctor>(input);
+
+                var uploadPath = Path.Combine(_env.WebRootPath, "uploads/doctors");
+
+                if (!Directory.Exists(uploadPath))
+                    Directory.CreateDirectory(uploadPath);
+
+                // PHOTO 1
+                if (input.Photo1 != null)
+                {
+                    var fileName = Guid.NewGuid() + Path.GetExtension(input.Photo1.FileName);
+                    var filePath = Path.Combine(uploadPath, fileName);
+
+                    using var stream = new FileStream(filePath, FileMode.Create);
+                    await input.Photo1.CopyToAsync(stream);
+
+                    doctor.Photo1Path = "/uploads/doctors/" + fileName;
+                }
+
+                // PHOTO 2
+                if (input.Photo2 != null)
+                {
+                    var fileName = Guid.NewGuid() + Path.GetExtension(input.Photo2.FileName);
+                    var filePath = Path.Combine(uploadPath, fileName);
+
+                    using var stream = new FileStream(filePath, FileMode.Create);
+                    await input.Photo2.CopyToAsync(stream);
+
+                    doctor.Photo2Path = "/uploads/doctors/" + fileName;
+                }
+
                 var createdDoctor = await _doctorRepository.InsertAsync(doctor);
-                var data = ObjectMapper.Map<DoctorsDto>(createdDoctor);
-                return data;
-            }
-            catch(UserFriendlyException)
-            {
-                throw;
-            }
-            catch(Exception ex)
-            {
-                throw new UserFriendlyException("An error occurred while creating the doctor.", ex.Message);
-
-
-            }
-        }
-
-        public async Task<DoctorsDto> UpdateDoctorAsync(UpdateDoctorsDto input)
-        {
-            try
-            {
-                var doctor = await _doctorRepository.GetAsync(input.Id);
-                ObjectMapper.Map(input, doctor);
-                var updatedDoctor = await _doctorRepository.UpdateAsync(doctor);
-                var data = ObjectMapper.Map<DoctorsDto>(updatedDoctor);
-                return data;
+                return ObjectMapper.Map<DoctorsDto>(createdDoctor);
             }
             catch (Exception ex)
             {
-                throw new UserFriendlyException("An error occurred while updating the doctor.", ex.Message);
+                throw new UserFriendlyException("Error creating doctor", ex.Message);
             }
         }
 
-        public async Task DeleteDoctorAsync(long Id)
+        // 🔥 UPDATE DOCTOR WITH PHOTO REPLACEMENT
+        public async Task<DoctorsDto> UpdateDoctorAsync([FromForm] UpdateDoctorsDto input)
         {
-            await _doctorRepository.DeleteAsync(Id);
+            var doctor = await _doctorRepository.GetAsync(input.Id);
+
+            ObjectMapper.Map(input, doctor);
+
+            var uploadPath = Path.Combine(_env.WebRootPath, "uploads/doctors");
+
+            if (!Directory.Exists(uploadPath))
+                Directory.CreateDirectory(uploadPath);
+
+            // ⭐ UPDATE PHOTO 1
+            if (input.Photo1 != null)
+            {
+                DeleteOldFile(doctor.Photo1Path);
+
+                var fileName = Guid.NewGuid() + Path.GetExtension(input.Photo1.FileName);
+                var filePath = Path.Combine(uploadPath, fileName);
+
+                using var stream = new FileStream(filePath, FileMode.Create);
+                await input.Photo1.CopyToAsync(stream);
+
+                doctor.Photo1Path = "/uploads/doctors/" + fileName;
+            }
+
+            // ⭐ UPDATE PHOTO 2
+            if (input.Photo2 != null)
+            {
+                DeleteOldFile(doctor.Photo2Path);
+
+                var fileName = Guid.NewGuid() + Path.GetExtension(input.Photo2.FileName);
+                var filePath = Path.Combine(uploadPath, fileName);
+
+                using var stream = new FileStream(filePath, FileMode.Create);
+                await input.Photo2.CopyToAsync(stream);
+
+                doctor.Photo2Path = "/uploads/doctors/" + fileName;
+            }
+
+            var updatedDoctor = await _doctorRepository.UpdateAsync(doctor);
+            return ObjectMapper.Map<DoctorsDto>(updatedDoctor);
         }
 
-    }
+        public async Task DeleteDoctorAsync(long id)
+        {
+            await _doctorRepository.DeleteAsync(id);
+        }
 
-    
+        // 🧹 DELETE OLD IMAGE
+        private void DeleteOldFile(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath)) return;
+
+            var fullPath = Path.Combine(_env.WebRootPath, filePath.TrimStart('/'));
+
+            if (File.Exists(fullPath))
+                File.Delete(fullPath);
+        }
+    }
 }

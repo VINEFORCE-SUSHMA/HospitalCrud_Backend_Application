@@ -1,17 +1,12 @@
 ﻿using Microsoft.AspNetCore.Http;
 using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using UserCrud.Patients.Enums;
 
 namespace UserCrud.Patients.Dto
 {
     public class CreatePatientsDto
     {
-       
         [Required]
         public string PatientCode { get; set; }
 
@@ -24,17 +19,18 @@ namespace UserCrud.Patients.Dto
         [Required]
         public DateTime DateOfBirth { get; set; }
 
-       
-        public PatientEnum Gender { get; set; } 
+        [Required]
+        public PatientEnum Gender { get; set; }
 
+        [Phone]
         public string PhoneNumber { get; set; }
 
+        [Required]
         [EmailAddress]
         public string Email { get; set; }
 
         public string Address { get; set; }
 
-        
         public IFormFile Photo { get; set; }
     }
 }

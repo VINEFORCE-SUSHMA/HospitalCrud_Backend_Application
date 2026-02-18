@@ -14,3 +14,4 @@ namespace UserCrud.Patients
         Task DeletePatientAsync(long id);
     }
 }
+

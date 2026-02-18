@@ -9,7 +9,7 @@ using UserCrud.Patients.Enums;
 
 namespace UserCrud.Patients.Dto
 {
-      public class UpdatePatientsDto
+    public class UpdatePatientsDto
     {
         [Required]
         public long Id { get; set; }
@@ -28,6 +28,7 @@ namespace UserCrud.Patients.Dto
 
         public PatientEnum Gender { get; set; }
 
+        [Phone]
         public string PhoneNumber { get; set; }
 
         [EmailAddress]
@@ -35,7 +36,6 @@ namespace UserCrud.Patients.Dto
 
         public string Address { get; set; }
 
-        // Make Photo optional
-        public IFormFile Photo { get; set; }
+        public IFormFile Photo { get; set; } // optional
     }
 }

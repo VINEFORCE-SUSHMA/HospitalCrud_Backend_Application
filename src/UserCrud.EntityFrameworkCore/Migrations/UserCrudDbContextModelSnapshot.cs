@@ -1670,6 +1670,12 @@ namespace UserCrud.Migrations
                     b.Property<string>("PhoneNumber")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Photo1Path")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Photo2Path")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Qualification")
                         .HasColumnType("nvarchar(max)");
 
@@ -1859,7 +1865,7 @@ namespace UserCrud.Migrations
                     b.Property<string>("PhoneNumber")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("photopath")
+                    b.Property<string>("PhotoPath")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");

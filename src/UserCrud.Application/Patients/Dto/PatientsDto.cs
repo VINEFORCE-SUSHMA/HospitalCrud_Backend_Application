@@ -11,8 +11,6 @@ namespace UserCrud.Patients.Dto
 {
     public class PatientsDto
     {
-        internal object CreatedAtString;
-
         public long Id { get; set; }
 
         public string PatientCode { get; set; }
@@ -33,7 +31,10 @@ namespace UserCrud.Patients.Dto
 
         public DateTime CreatedAt { get; set; }
 
+        // ⭐ Photo path for showing image
         public string PhotoPath { get; set; }
-        public object DateOfBirthString { get; internal set; }
+        // ⭐ Add these
+        public string DateOfBirthString => DateOfBirth.ToString("dd-MM-yyyy");
+        public string CreatedAtString => CreatedAt.ToString("dd-MM-yyyy hh:mm tt");
     }
 }

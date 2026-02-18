@@ -43,7 +43,7 @@ namespace UserCrud.Patients
         }
 
         // =================== CREATE PATIENT ===================
-        public async Task<PatientsDto> CreatePatientAsync([FromBody] CreatePatientsDto input)
+        public async Task<PatientsDto> CreatePatientAsync([FromForm] CreatePatientsDto input)
         {
             await EnsureNoDuplicateAsync(input.PatientCode, input.Email);
 
@@ -52,7 +52,7 @@ namespace UserCrud.Patients
                 PatientCode = input.PatientCode,
                 FirstName = input.FirstName,
                 LastName = input.LastName,
-                DateOfBirth = input.DateOfBirth,
+                DateOfBirth = Convert.ToDateTime(input.DateOfBirth),
                 Gender = input.Gender,
                 PhoneNumber = input.PhoneNumber,
                 Email = input.Email,
@@ -70,7 +70,7 @@ namespace UserCrud.Patients
         }
 
         // =================== UPDATE PATIENT ===================
-        public async Task<PatientsDto> UpdatePatientAsync([FromBody] UpdatePatientsDto input)
+        public async Task<PatientsDto> UpdatePatientAsync([FromForm] UpdatePatientsDto input)
         {
             var patient = await _patientRepository.FirstOrDefaultAsync(input.Id);
             if (patient == null)
